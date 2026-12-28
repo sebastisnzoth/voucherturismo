@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * Generación del voucher en PDF con identidad visual de SZ TURISMO.
+ * Generación del voucher en PDF con identidad visual de SC BRAZIL TURISMO.
  * Todos los datos comerciales (logo texto, teléfono, dirección) se toman de la
  * configuración de administración, no hay datos inventados.
  */
@@ -19,12 +19,11 @@ function fmtMoney(n) {
 }
 
 function drawHeader(doc, s) {
-  const name = s.company_name || "SZ TURISMO";
-  const logoText = s.company_logo_text || "SZ";
+  const name = s.company_name || "SC BRAZIL TURISMO";
+  const logoText = s.company_logo_text || "SC";
   const width = doc.page.width;
 
   doc.save();
-  // Marca SZ
   doc.fillColor(ACCENT);
   doc.rect(doc.page.margins.left, doc.page.margins.top, 46, 46).fill();
   doc.fillColor("#ffffff");
@@ -49,7 +48,6 @@ function drawHeader(doc, s) {
     });
   }
 
-  // Línea divisoria
   doc.save();
   doc.strokeColor(ACCENT).lineWidth(2);
   doc
@@ -84,7 +82,7 @@ function drawFooter(doc, s) {
   );
   doc.fillColor(ACCENT).font("Helvetica-Oblique").fontSize(8);
   doc.text(
-    "Documento de reserva — SZ TURISMO. Voucher válido para la reserva indicada.",
+    "Documento de reserva — SC BRAZIL TURISMO. Voucher válido para la reserva indicada.",
     doc.page.margins.left,
     bottom - 22,
     { width: width - doc.page.margins.left * 2, align: "left" }
@@ -111,10 +109,9 @@ function kv(doc, label, value) {
   doc.y += 16;
 }
 
-function buildVoucherPdf(reservation) {
-  const s = dbm.getAllSettings();
+async function buildVoucherPdf(reservation) {
+  const s = await dbm.getAllSettings();
   const doc = new PDFDocument({ margin: 48, size: "A4" });
-  const stream = doc;
 
   drawHeader(doc, s);
   doc.y = doc.page.margins.top + 70;
@@ -179,7 +176,7 @@ function buildVoucherPdf(reservation) {
 
   drawFooter(doc, s);
   doc.end();
-  return stream;
+  return doc;
 }
 
 function paymentLabel(m) {

@@ -1,7 +1,7 @@
-# SZ TURISMO — Formulario online de reservas y vouchers
+# SC BRAZIL TURISMO — Formulario online de reservas y vouchers
 
 Sistema web **responsive** para digitalizar el comprobante de reserva de
-excursiones y paseos turísticos de **SZ TURISMO** (Florianópolis, Brasil).
+excursiones y paseos turísticos de **SC BRAZIL TURISMO** (Florianópolis, Brasil).
 
 Permite completar un formulario desde el celular, generar automáticamente un
 **voucher numerado correlativo**, guardar la reserva en una base de datos
@@ -24,7 +24,7 @@ enlace seguro al PDF). Incluye un **panel de administración** privado.
 - **Panel** con listado de reservas y estado de pago, total vendido, total
   recibido, saldos pendientes, resumen por vendedor y por forma de pago.
 - **Administración**: gestión de vendedores, configuración de la identidad
-  comercial de SZ TURISMO y cambio de contraseña.
+  comercial de SC BRAZIL TURISMO y cambio de contraseña.
 
 ## Campos del formulario
 
@@ -40,58 +40,74 @@ enlace seguro al PDF). Incluye un **panel de administración** privado.
 
 ## Requisitos
 
-- Node.js ≥ 22 (usa el módulo integrado `node:sqlite`; no requiere compilación
-  ni dependencias nativas).
+- Node.js ≥ 18 (usa `pg` para Postgres y `node:sqlite` como respaldo local).
 
-## Puesta en marcha
+## Puesta en marcha (desarrollo local)
 
 ```bash
 npm install
 npm start
 ```
 
-El servidor se ejecuta en `http://0.0.0.0:3000` (puerto configurable con
-`PORT`). Se crea automáticamente la base de datos en `data/szturismo.db`.
+Sin `DATABASE_URL` la app usa SQLite local (archivo `data/sczturismo.db`),
+ideal para desarrollo. El servidor se ejecuta en `http://0.0.0.0:3000`.
 
 ### Credenciales de administrador
 
 En la primera ejecución se crea una contraseña de administrador por defecto:
 
 ```
-szturismo
+scbrazil
 ```
 
 **Cámbiala inmediatamente** desde el panel → *Configuración → Seguridad*. Puedes
-definir una contraseña personalizada al iniciar con la variable
-`ADMIN_PASSWORD`.
+definir una contraseña personalizada con la variable `ADMIN_PASSWORD`.
+
+## Deploy en Vercel (producción con Postgres/Neon)
+
+La app es compatible con Vercel serverless. Para persistencia en producción se
+usa **PostgreSQL (Neon)**, ya que los servidores serverless de Vercel no guardan
+datos en disco.
+
+1. Conectar el repositorio en Vercel (framework **Node.js**).
+2. Definir la variable de entorno **`DATABASE_URL`** con la conexión Postgres
+   de Neon (ver `.env.example`).
+3. Definir **`ADMIN_PASSWORD`** (opcional, contraseña inicial de administrador).
+4. Verificar el despliegue y la URL pública.
+
+`vercel.json` ya configura el build (`npm install`), la función serverless
+(`api/index.js`, 1024 MB, 30 s) y un rewrite que dirige todas las rutas a la
+app Express.
 
 ## Panel de administración
 
 Desde la pantalla de acceso (inicio de sesión) se ingresa al panel. Aquí se
-configura la **identidad comercial** de SZ TURISMO (nombre, logo texto,
+configura la **identidad comercial** de SC BRAZIL TURISMO (nombre, logo texto,
 teléfono, WhatsApp, dirección, correo, prefijo de voucher) y se gestionan los
-**vendedores**. Ningún dato comercial se inventa: queda libre para que SZ
-TURISMO lo complete con sus datos reales.
+**vendedores**. Ningún dato comercial se inventa: queda libre para que SC
+BRAZIL TURISMO lo complete con sus datos reales.
 
 ## Arquitectura
 
 ```
-server.js      — API Express + auth (token HMAC) + rutas
-db.js          — Base de datos SQLite persistente (node:sqlite)
+server.js      — API Express + auth (token HMAC) + rutas (exporta app para Vercel)
+db.js          — Capa de persistencia: Postgres (Neon) o SQLite local
 pdf.js         — Generación del voucher en PDF (pdfkit)
+api/index.js   — Entrypoint serverless de Vercel
 public/
   index.html   — Estructura de la interfaz
   styles.css   — Estilos responsive (diseño orientado a celular)
   app.js       — Lógica de la aplicación (SPA)
-data/          — Base de datos SQLite (no versionada)
+vercel.json    — Configuración de Vercel
+data/          — Base de datos SQLite local (solo respaldo, no versionada)
 ```
 
 ## Seguridad y datos
 
-- Las reservas se guardan en una **base de datos persistente** (SQLite).
+- Las reservas se guardan en una **base de datos persistente** (Postgres en
+  Vercel, SQLite local).
 - El área administrativa está **protegida** con autenticación por token.
-- Los números de voucher son **correlativos y únicos** (AUTOINCREMENT, sin
-  reutilización tras eliminar).
+- Los números de voucher son **correlativos y únicos** (sin reutilización).
 - **Validación** de campos obligatorios, formato de correo y coherencia de
   importes (seña ≤ total).
 - Los datos personales de los pasajeros **no son públicos**: el PDF del voucher
