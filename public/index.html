@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0F5B8C" />
+  <title>SZ TURISMO — Reservas y Vouchers</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+</head>
+<body>
+  <!-- Pantalla de acceso administrativo -->
+  <div id="login-view" class="login-view hidden">
+    <div class="login-card">
+      <div class="login-logo" id="login-logo">SZ</div>
+      <h1 id="login-brand">SZ TURISMO</h1>
+      <p class="login-sub" id="login-sub">Panel de administración</p>
+      <form id="login-form">
+        <input type="password" id="login-password" placeholder="Contraseña de administrador" autocomplete="current-password" required />
+        <button type="submit" class="btn btn-primary btn-block">Ingresar</button>
+        <p id="login-error" class="login-error hidden"></p>
+      </form>
+    </div>
+  </div>
+
+  <!-- Aplicación principal -->
+  <div id="app" class="app hidden">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-logo" id="brand-logo">SZ</div>
+        <div class="brand-text">
+          <div class="brand-name" id="brand-name">SZ TURISMO</div>
+          <div class="brand-sub" id="brand-sub">Excursiones y paseos turísticos</div>
+        </div>
+      </div>
+      <button id="logout-btn" class="btn-icon" title="Salir">⎋</button>
+    </header>
+
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-view="new">＋ Nuevo</button>
+      <button class="tab" data-view="list">Reservas</button>
+      <button class="tab" data-view="panel">Panel</button>
+      <button class="tab" data-view="admin">Config.</button>
+    </nav>
+
+    <main class="content">
+      <!-- Vista: Nuevo voucher -->
+      <section id="view-new" class="view active">
+        <div class="card">
+          <h2 class="card-title">Nuevo voucher de reserva</h2>
+          <div class="form-grid">
+            <div class="field span-2">
+              <label>Nombre y apellido del pasajero *</label>
+              <input type="text" id="f-passenger_name" placeholder="Ej. María González" />
+            </div>
+            <div class="field">
+              <label>Número de apartamento</label>
+              <input type="text" id="f-apartment" placeholder="Ej. 1204" />
+            </div>
+            <div class="field">
+              <label>Teléfono / WhatsApp</label>
+              <input type="tel" id="f-phone" placeholder="Ej. +55 48 99999-0000" />
+            </div>
+            <div class="field span-2">
+              <label>Dirección</label>
+              <input type="text" id="f-address" placeholder="Ej. Av. Paulo Fontes, 1200 — Florianópolis" />
+            </div>
+            <div class="field">
+              <label>Correo electrónico</label>
+              <input type="email" id="f-email" placeholder="cliente@correo.com" />
+            </div>
+            <div class="field">
+              <label>Vendedor</label>
+              <select id="f-vendor_id"><option value="">Sin asignar</option></select>
+            </div>
+
+            <div class="field-group span-2">
+              <span class="group-label">DATOS DEL PASEO</span>
+            </div>
+            <div class="field span-2">
+              <label>Servicio / excursión *</label>
+              <input type="text" id="f-service_name" placeholder="Ej. Paseo a la Isla de Santa Catarina" />
+            </div>
+            <div class="field">
+              <label>Fecha del paseo *</label>
+              <input type="date" id="f-excursion_date" />
+            </div>
+            <div class="field">
+              <label>Horario de salida</label>
+              <input type="time" id="f-departure_time" />
+            </div>
+            <div class="field">
+              <label>Pasajeros pagos (PAX)</label>
+              <input type="number" id="f-pax" min="0" step="1" value="0" />
+            </div>
+            <div class="field">
+              <label>Pasajeros gratuitos (FREE)</label>
+              <input type="number" id="f-free_pax" min="0" step="1" value="0" />
+            </div>
+            <div class="field span-2">
+              <label>Observaciones</label>
+              <textarea id="f-observations" rows="2" placeholder="Detalles adicionales del paseo"></textarea>
+            </div>
+
+            <div class="field-group span-2">
+              <span class="group-label">FORMA DE PAGO</span>
+            </div>
+            <div class="field span-2 payment-grid">
+              <label class="pay-option"><input type="radio" name="payment_method" value="pix" /> <span>PIX</span></label>
+              <label class="pay-option"><input type="radio" name="payment_method" value="efectivo" /> <span>Efectivo</span></label>
+              <label class="pay-option"><input type="radio" name="payment_method" value="credito" /> <span>Tarjeta crédito</span></label>
+              <label class="pay-option"><input type="radio" name="payment_method" value="debito" /> <span>Tarjeta débito</span></label>
+            </div>
+
+            <div class="field-group span-2">
+              <span class="group-label">RESUMEN ECONÓMICO</span>
+            </div>
+            <div class="field">
+              <label>Total de la reserva (R$)</label>
+              <input type="number" id="f-total" min="0" step="0.01" value="0" />
+            </div>
+            <div class="field">
+              <label>Seña / anticipo recibido (R$)</label>
+              <input type="number" id="f-deposit_received" min="0" step="0.01" value="0" />
+            </div>
+            <div class="field span-2 summary-box">
+              <span>Saldo pendiente de pago</span>
+              <strong id="balance-preview">R$ 0,00</strong>
+            </div>
+          </div>
+
+          <div class="form-errors hidden" id="form-errors"></div>
+
+          <div class="actions">
+            <button class="btn btn-primary" id="save-reservation">Guardar reserva</button>
+            <button class="btn btn-ghost" id="reset-form">Limpiar</button>
+          </div>
+        </div>
+
+        <!-- Acciones sobre la reserva guardada -->
+        <div class="card hidden" id="after-save">
+          <h2 class="card-title">Reserva guardada</h2>
+          <div class="voucher-id-box">
+            <span>Número de voucher</span>
+            <strong id="saved-voucher">—</strong>
+          </div>
+          <div class="actions wrap">
+            <button class="btn btn-primary" id="view-voucher">Ver voucher</button>
+            <button class="btn" id="download-pdf">Descargar PDF</button>
+            <button class="btn" id="print-voucher">Imprimir</button>
+            <button class="btn btn-whatsapp" id="share-whatsapp">Compartir por WhatsApp</button>
+            <button class="btn btn-ghost" id="duplicate-reservation">Duplicar</button>
+            <button class="btn btn-ghost" id="edit-reservation">Editar</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Vista: Lista de reservas -->
+      <section id="view-list" class="view">
+        <div class="card">
+          <div class="card-title-row">
+            <h2 class="card-title">Reservas</h2>
+            <span class="count-badge" id="list-count">0</span>
+          </div>
+          <div class="search-bar">
+            <input type="search" id="search-input" placeholder="Buscar por nombre, teléfono o voucher…" />
+          </div>
+          <div class="filter-bar">
+            <select id="filter-vendor"><option value="">Todos los vendedores</option></select>
+            <select id="filter-status">
+              <option value="">Todos los estados</option>
+              <option value="pendiente">Pendiente</option>
+              <option value="parcial">Parcial</option>
+              <option value="pagado">Pagado</option>
+              <option value="cancelado">Cancelado</option>
+            </select>
+            <input type="date" id="filter-from" />
+            <input type="date" id="filter-to" />
+            <button class="btn btn-ghost btn-sm" id="clear-filters">Limpiar</button>
+          </div>
+          <div id="list-container" class="list-container"></div>
+        </div>
+      </section>
+
+      <!-- Vista: Panel -->
+      <section id="view-panel" class="view">
+        <div class="stats-grid" id="stats-grid"></div>
+        <div class="card">
+          <h2 class="card-title">Resumen por vendedor</h2>
+          <div id="vendor-stats" class="vendor-stats"></div>
+        </div>
+        <div class="card">
+          <h2 class="card-title">Por forma de pago</h2>
+          <div id="method-stats" class="method-stats"></div>
+        </div>
+      </section>
+
+      <!-- Vista: Configuración / Vendedores -->
+      <section id="view-admin" class="view">
+        <div class="card">
+          <h2 class="card-title">Identidad de SZ TURISMO</h2>
+          <div class="form-grid">
+            <div class="field">
+              <label>Nombre comercial</label>
+              <input type="text" id="s-company_name" />
+            </div>
+            <div class="field">
+              <label>Logo (texto)</label>
+              <input type="text" id="s-company_logo_text" maxlength="4" />
+            </div>
+            <div class="field">
+              <label>Tel / WhatsApp</label>
+              <input type="text" id="s-company_phone" />
+            </div>
+            <div class="field">
+              <label>Correo electrónico</label>
+              <input type="email" id="s-company_email" />
+            </div>
+            <div class="field span-2">
+              <label>Dirección</label>
+              <input type="text" id="s-company_address" />
+            </div>
+            <div class="field span-2">
+              <label>Titular / descripción</label>
+              <input type="text" id="s-company_tagline" />
+            </div>
+            <div class="field">
+              <label>Prefijo de voucher</label>
+              <input type="text" id="s-voucher_prefix" maxlength="4" />
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn btn-primary" id="save-settings">Guardar configuración</button>
+          </div>
+          <p class="hint">No se inventan datos comerciales: deja los campos en blanco o edita los que ya existen.</p>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Gestión de vendedores</h2>
+          <form class="vendor-form" id="vendor-form">
+            <input type="hidden" id="v-id" />
+            <input type="text" id="v-name" placeholder="Nombre del vendedor" required />
+            <input type="text" id="v-phone" placeholder="Teléfono" />
+            <button type="submit" class="btn btn-primary" id="vendor-submit">Agregar</button>
+            <button type="button" class="btn btn-ghost hidden" id="vendor-cancel">Cancelar</button>
+          </form>
+          <div id="vendor-list" class="vendor-list"></div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Seguridad</h2>
+          <form id="password-form" class="vendor-form">
+            <input type="password" id="p-current" placeholder="Contraseña actual" required />
+            <input type="password" id="p-next" placeholder="Nueva contraseña" required />
+            <button type="submit" class="btn btn-primary">Cambiar contraseña</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Voucher imprimible -->
+  <div id="voucher-modal" class="modal hidden">
+    <div class="modal-backdrop" id="voucher-backdrop"></div>
+    <div class="modal-body">
+      <div class="modal-toolbar">
+        <button class="btn btn-ghost btn-sm" id="voucher-close">✕ Cerrar</button>
+        <button class="btn btn-primary btn-sm" id="voucher-print">Imprimir</button>
+        <button class="btn btn-sm" id="voucher-pdf">Descargar PDF</button>
+        <button class="btn btn-whatsapp btn-sm" id="voucher-share">WhatsApp</button>
+      </div>
+      <div class="voucher-paper" id="voucher-paper"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
