@@ -1,8 +1,10 @@
 "use strict";
 
 /**
- * Servidor de SZ TURISMO — API de reservas y vouchers.
- * Express + SQLite (persistente). Protección de zona administrativa con token.
+ * Servidor de SC BRAZIL TURISMO — API de reservas y vouchers.
+ * Express + base de datos persistente (PostgreSQL/Neon en Vercel, SQLite local).
+ * Compatible con Vercel serverless: exporta la app y solo escucha al correr
+ * directamente (node server.js).
  */
 
 const path = require("path");
@@ -22,14 +24,15 @@ app.use(express.static(path.join(__dirname, "public"), { maxAge: 0 }));
 // Autenticación administrativa (token HMAC)
 // ---------------------------------------------------------------------------
 function ensureSessionSecret() {
-  let secret = dbm.getSetting("session_secret");
-  if (!secret) {
-    secret = crypto.randomBytes(32).toString("hex");
-    dbm.setSetting("session_secret", secret);
-  }
-  return secret;
+  return dbm.getSetting("session_secret").then(async (secret) => {
+    if (!secret) {
+      const s = crypto.randomBytes(32).toString("hex");
+      await dbm.setSetting("session_secret", s);
+      return s;
+    }
+    return secret;
+  });
 }
-const SECRET = ensureSessionSecret();
 
 function hashPassword(password) {
   return crypto.createHash("sha256").update(password).digest("hex");
@@ -38,7 +41,7 @@ function hashPassword(password) {
 function makeToken(ttlMs = 1000 * 60 * 60 * 12) {
   const exp = Date.now() + ttlMs;
   const payload = Buffer.from(JSON.stringify({ exp })).toString("base64url");
-  const sig = crypto.createHmac("sha256", SECRET).update(payload).digest("base64url");
+  const sig = crypto.createHmac("sha256", sessionSecret).update(payload).digest("base64url");
   return `${payload}.${sig}`;
 }
 
@@ -46,7 +49,7 @@ function verifyToken(token) {
   if (!token || typeof token !== "string") return false;
   const [payload, sig] = token.split(".");
   if (!payload || !sig) return false;
-  const expected = crypto.createHmac("sha256", SECRET).update(payload).digest("base64url");
+  const expected = crypto.createHmac("sha256", sessionSecret).update(payload).digest("base64url");
   try {
     const a = Buffer.from(sig);
     const b = Buffer.from(expected);
@@ -60,18 +63,37 @@ function verifyToken(token) {
 
 // Garantizar que exista una contraseña de administrador.
 function ensureAdminPassword() {
-  const hash = dbm.getSetting("admin_password_hash");
-  if (!hash) {
-    const initial = process.env.ADMIN_PASSWORD || "szturismo";
-    dbm.setSetting("admin_password_hash", hashPassword(initial));
-    // La contraseña inicial se muestra una sola vez en la consola.
-    if (!process.env.ADMIN_PASSWORD) {
-      console.log("\n[SZ TURISMO] Contraseña de administrador inicial: szturismo");
-      console.log("[SZ TURISMO] Cambia la contraseña desde el panel de administración.\n");
+  return dbm.getSetting("admin_password_hash").then((hash) => {
+    if (!hash) {
+      const initial = process.env.ADMIN_PASSWORD || "scbrazil";
+      return dbm.setSetting("admin_password_hash", hashPassword(initial)).then(() => {
+        if (!process.env.ADMIN_PASSWORD) {
+          console.log("\n[SC BRAZIL TURISMO] Contraseña de administrador inicial: scbrazil");
+          console.log("[SC BRAZIL TURISMO] Cambia la contraseña desde el panel de administración.\n");
+        }
+      });
     }
-  }
+    return null;
+  });
 }
-ensureAdminPassword();
+
+let sessionSecret = "";
+const ready = (async () => {
+  await dbm.init(); // crea tablas + configuración por defecto
+  sessionSecret = await ensureSessionSecret();
+  await ensureAdminPassword();
+})();
+
+// Esperar a que la inicialización termine antes de servir cualquier petición.
+app.use(async (req, res, next) => {
+  try {
+    await ready;
+    next();
+  } catch (err) {
+    console.error("[SC BRAZIL TURISMO] Error de inicialización:", err);
+    res.status(500).json({ error: "Error de inicialización del servidor" });
+  }
+});
 
 function auth(req, res, next) {
   const header = req.headers.authorization || "";
@@ -87,7 +109,7 @@ function auth(req, res, next) {
 // ---------------------------------------------------------------------------
 const PAYMENT_METHODS = ["pix", "efectivo", "credito", "debito"];
 
-function validateReservation(body, { partial = false } = {}) {
+function validateReservation(body) {
   const errors = [];
   const clean = {};
   const required = ["passenger_name", "service_name", "excursion_date", "payment_method"];
@@ -138,47 +160,47 @@ function validateReservation(body, { partial = false } = {}) {
 // ---------------------------------------------------------------------------
 // Rutas de autenticación
 // ---------------------------------------------------------------------------
-app.post("/api/auth/login", (req, res) => {
+app.post("/api/auth/login", async (req, res) => {
   const password = String(req.body.password || "");
-  const stored = dbm.getSetting("admin_password_hash");
+  const stored = await dbm.getSetting("admin_password_hash");
   if (!password || hashPassword(password) !== stored) {
     return res.status(401).json({ error: "Contraseña incorrecta" });
   }
   res.json({ token: makeToken(), ok: true });
 });
 
-app.post("/api/auth/change-password", auth, (req, res) => {
+app.post("/api/auth/change-password", auth, async (req, res) => {
   const { current, next } = req.body || {};
-  const stored = dbm.getSetting("admin_password_hash");
+  const stored = await dbm.getSetting("admin_password_hash");
   if (hashPassword(String(current || "")) !== stored) {
     return res.status(400).json({ error: "Contraseña actual incorrecta" });
   }
   if (!next || String(next).length < 4) {
     return res.status(400).json({ error: "La nueva contraseña debe tener al menos 4 caracteres" });
   }
-  dbm.setSetting("admin_password_hash", hashPassword(String(next)));
+  await dbm.setSetting("admin_password_hash", hashPassword(String(next)));
   res.json({ ok: true });
 });
 
 // ---------------------------------------------------------------------------
-// Configuración de SZ TURISMO
+// Configuración de SC BRAZIL TURISMO
 // ---------------------------------------------------------------------------
-app.get("/api/settings", auth, (req, res) => {
-  const s = dbm.getAllSettings();
+app.get("/api/settings", auth, async (req, res) => {
+  const s = await dbm.getAllSettings();
   delete s.admin_password_hash;
   delete s.session_secret;
   res.json(s);
 });
 
-app.put("/api/settings", auth, (req, res) => {
+app.put("/api/settings", auth, async (req, res) => {
   const allowed = [
     "company_name", "company_tagline", "company_phone", "company_whatsapp",
     "company_address", "company_email", "company_logo_text", "voucher_prefix",
   ];
   for (const key of allowed) {
-    if (req.body[key] !== undefined) dbm.setSetting(key, req.body[key]);
+    if (req.body[key] !== undefined) await dbm.setSetting(key, req.body[key]);
   }
-  const s = dbm.getAllSettings();
+  const s = await dbm.getAllSettings();
   delete s.admin_password_hash;
   delete s.session_secret;
   res.json(s);
@@ -187,30 +209,30 @@ app.put("/api/settings", auth, (req, res) => {
 // ---------------------------------------------------------------------------
 // Vendedores
 // ---------------------------------------------------------------------------
-app.get("/api/vendors", auth, (req, res) => res.json(dbm.listVendors()));
+app.get("/api/vendors", auth, async (req, res) => res.json(await dbm.listVendors()));
 
-app.post("/api/vendors", auth, (req, res) => {
+app.post("/api/vendors", auth, async (req, res) => {
   const name = String(req.body.name || "").trim();
   if (!name) return res.status(400).json({ error: "El nombre del vendedor es obligatorio" });
-  res.json(dbm.addVendor({ name, phone: req.body.phone }));
+  res.json(await dbm.addVendor({ name, phone: req.body.phone }));
 });
 
-app.put("/api/vendors/:id", auth, (req, res) => {
+app.put("/api/vendors/:id", auth, async (req, res) => {
   const name = String(req.body.name || "").trim();
   if (!name) return res.status(400).json({ error: "El nombre del vendedor es obligatorio" });
-  res.json(dbm.updateVendor(Number(req.params.id), req.body));
+  res.json(await dbm.updateVendor(Number(req.params.id), req.body));
 });
 
-app.delete("/api/vendors/:id", auth, (req, res) => {
-  dbm.deleteVendor(Number(req.params.id));
+app.delete("/api/vendors/:id", auth, async (req, res) => {
+  await dbm.deleteVendor(Number(req.params.id));
   res.json({ ok: true });
 });
 
 // ---------------------------------------------------------------------------
 // Reservas / Vouchers
 // ---------------------------------------------------------------------------
-app.get("/api/reservations", auth, (req, res) => {
-  const result = dbm.searchReservations({
+app.get("/api/reservations", auth, async (req, res) => {
+  const result = await dbm.searchReservations({
     q: req.query.q,
     vendor: req.query.vendor,
     from: req.query.from,
@@ -222,36 +244,36 @@ app.get("/api/reservations", auth, (req, res) => {
   res.json(result);
 });
 
-app.get("/api/reservations/:id", auth, (req, res) => {
-  const r = dbm.getReservation(Number(req.params.id));
+app.get("/api/reservations/:id", auth, async (req, res) => {
+  const r = await dbm.getReservation(Number(req.params.id));
   if (!r) return res.status(404).json({ error: "Reserva no encontrada" });
   res.json(r);
 });
 
-app.post("/api/reservations", auth, (req, res) => {
+app.post("/api/reservations", auth, async (req, res) => {
   const { errors, value } = validateReservation(req.body);
   if (errors) return res.status(400).json({ errors });
-  const r = dbm.createReservation(value);
+  const r = await dbm.createReservation(value);
   res.status(201).json(r);
 });
 
-app.put("/api/reservations/:id", auth, (req, res) => {
-  const existing = dbm.getReservation(Number(req.params.id));
+app.put("/api/reservations/:id", auth, async (req, res) => {
+  const existing = await dbm.getReservation(Number(req.params.id));
   if (!existing) return res.status(404).json({ error: "Reserva no encontrada" });
   const merged = { ...existing, ...req.body };
   const { errors, value } = validateReservation(merged);
   if (errors) return res.status(400).json({ errors });
-  res.json(dbm.updateReservation(Number(req.params.id), value));
+  res.json(await dbm.updateReservation(Number(req.params.id), value));
 });
 
-app.delete("/api/reservations/:id", auth, (req, res) => {
-  dbm.deleteReservation(Number(req.params.id));
+app.delete("/api/reservations/:id", auth, async (req, res) => {
+  await dbm.deleteReservation(Number(req.params.id));
   res.json({ ok: true });
 });
 
 // Duplicar una reserva (nueva venta con datos del pasajero)
-app.post("/api/reservations/:id/duplicate", auth, (req, res) => {
-  const src = dbm.getReservation(Number(req.params.id));
+app.post("/api/reservations/:id/duplicate", auth, async (req, res) => {
+  const src = await dbm.getReservation(Number(req.params.id));
   if (!src) return res.status(404).json({ error: "Reserva no encontrada" });
   const copy = {
     ...src,
@@ -262,31 +284,32 @@ app.post("/api/reservations/:id/duplicate", auth, (req, res) => {
   };
   const { errors, value } = validateReservation(copy);
   if (errors) return res.status(400).json({ errors });
-  res.status(201).json(dbm.createReservation(value));
+  res.status(201).json(await dbm.createReservation(value));
 });
 
 // Estadísticas del panel
-app.get("/api/stats", auth, (req, res) => res.json(dbm.getStats()));
+app.get("/api/stats", auth, async (req, res) => res.json(await dbm.getStats()));
 
 // ---------------------------------------------------------------------------
 // PDF del voucher
 // ---------------------------------------------------------------------------
-app.get("/api/voucher/:id/pdf", auth, (req, res) => {
-  const r = dbm.getReservation(Number(req.params.id));
+app.get("/api/voucher/:id/pdf", auth, async (req, res) => {
+  const r = await dbm.getReservation(Number(req.params.id));
   if (!r) return res.status(404).json({ error: "Reserva no encontrada" });
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader(
     "Content-Disposition",
     `attachment; filename="voucher-${r.voucher_number}.pdf"`
   );
-  buildVoucherPdf(r).pipe(res);
+  const doc = await buildVoucherPdf(r);
+  doc.pipe(res);
 });
 
 // Crear enlace seguro de compartir (para WhatsApp)
-app.post("/api/voucher/:id/share", auth, (req, res) => {
-  const r = dbm.getReservation(Number(req.params.id));
+app.post("/api/voucher/:id/share", auth, async (req, res) => {
+  const r = await dbm.getReservation(Number(req.params.id));
   if (!r) return res.status(404).json({ error: "Reserva no encontrada" });
-  const token = dbm.createShareToken(Number(req.params.id));
+  const token = await dbm.createShareToken(Number(req.params.id));
   const host = req.get("host");
   const proto = req.protocol;
   res.json({
@@ -297,20 +320,21 @@ app.post("/api/voucher/:id/share", auth, (req, res) => {
 });
 
 // Descarga pública del PDF mediante token (solo accesible con el enlace)
-app.get("/api/share/:token/pdf", (req, res) => {
-  const r = dbm.getReservationByShareToken(req.params.token);
+app.get("/api/share/:token/pdf", async (req, res) => {
+  const r = await dbm.getReservationByShareToken(req.params.token);
   if (!r) return res.status(404).json({ error: "Enlace inválido o expirado" });
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader(
     "Content-Disposition",
     `attachment; filename="voucher-${r.voucher_number}.pdf"`
   );
-  buildVoucherPdf(r).pipe(res);
+  const doc = await buildVoucherPdf(r);
+  doc.pipe(res);
 });
 
-// Configuración de SZ TURISMO pública (solo datos comerciales no sensibles)
-app.get("/api/public/config", (req, res) => {
-  const s = dbm.getAllSettings();
+// Configuración pública de SC BRAZIL TURISMO (solo datos comerciales no sensibles)
+app.get("/api/public/config", async (req, res) => {
+  const s = await dbm.getAllSettings();
   res.json({
     company_name: s.company_name,
     company_tagline: s.company_tagline,
@@ -322,15 +346,25 @@ app.get("/api/public/config", (req, res) => {
   });
 });
 
-app.get("/api/health", (req, res) => res.json({ ok: true, service: "voucherturismo" }));
+app.get("/api/health", (req, res) => res.json({ ok: true, service: "sc-brazil-turismo" }));
 
 // SPA: cualquier ruta no API devuelve el index
 app.get(/^\/(?!api\/).*/, (req, res) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`[SZ TURISMO] Servidor escuchando en http://0.0.0.0:${PORT}`);
-});
+// ---------------------------------------------------------------------------
+// Arranque: solo escucha si se ejecuta directamente (no en Vercel serverless)
+// ---------------------------------------------------------------------------
+if (require.main === module) {
+  ready
+    .then(() => app.listen(PORT, "0.0.0.0", () => {
+      console.log(`[SC BRAZIL TURISMO] Servidor escuchando en http://0.0.0.0:${PORT}`);
+    }))
+    .catch((err) => {
+      console.error("[SC BRAZIL TURISMO] Error al iniciar:", err);
+      process.exit(1);
+    });
+}
 
 module.exports = app;

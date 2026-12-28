@@ -1,6 +1,6 @@
 "use strict";
 
-/* SZ TURISMO — aplicación web de reservas y vouchers */
+/* SC BRAZIL TURISMO — aplicación web de reservas y vouchers */
 (() => {
   const $ = (id) => document.getElementById(id);
   const api = async (path, opts = {}) => {
@@ -129,14 +129,14 @@
 
   function applyBrand() {
     const c = state.publicConfig;
-    const logo = (c.company_logo_text || "SZ").slice(0, 3).toUpperCase();
+    const logo = (c.company_logo_text || "SC").slice(0, 3).toUpperCase();
     $("login-logo").textContent = logo;
     $("brand-logo").textContent = logo;
-    $("login-brand").textContent = c.company_name || "SZ TURISMO";
-    $("brand-name").textContent = c.company_name || "SZ TURISMO";
+    $("login-brand").textContent = c.company_name || "SC BRAZIL TURISMO";
+    $("brand-name").textContent = c.company_name || "SC BRAZIL TURISMO";
     $("brand-sub").textContent = c.company_tagline || "Excursiones y paseos turísticos";
     $("login-sub").textContent = "Panel de administración";
-    document.title = (c.company_name || "SZ TURISMO") + " — Reservas y Vouchers";
+    document.title = (c.company_name || "SC BRAZIL TURISMO") + " — Reservas y Vouchers";
   }
 
   async function loadVendorSelects() {
@@ -561,7 +561,7 @@
   // ---------------------------------------------------------------------------
   function renderVoucherPaper(r) {
     const c = state.publicConfig;
-    const logo = (c.company_logo_text || "SZ").slice(0, 3).toUpperCase();
+    const logo = (c.company_logo_text || "SC").slice(0, 3).toUpperCase();
     const rows = [];
     rows.push(`<div class="v-rows">
       <div class="v-row"><span class="v-k">Nombre y apellido</span><span class="v-val">${esc(r.passenger_name) || "—"}</span></div>
@@ -581,7 +581,7 @@
       <div class="v-head">
         <div class="v-logo">${esc(logo)}</div>
         <div>
-          <div class="v-name">${esc(c.company_name || "SZ TURISMO")}</div>
+          <div class="v-name">${esc(c.company_name || "SC BRAZIL TURISMO")}</div>
           <div class="v-sub">${esc(c.company_tagline || "")}</div>
         </div>
       </div>
@@ -643,7 +643,7 @@
 
       const payLabel = PAYMENT_LABELS[r.payment_method] || r.payment_method;
       const msg =
-        `*${esc(c.company_name || "SZ TURISMO")} — Confirmación de reserva*\n\n` +
+        `*${esc(c.company_name || "SC BRAZIL TURISMO")} — Confirmación de reserva*\n\n` +
         `🎫 *Voucher:* ${r.voucher_number}\n` +
         `👤 *Pasajero:* ${r.passenger_name}\n` +
         `🚢 *Excursión:* ${r.service_name}\n` +
